@@ -1,0 +1,23 @@
+# Projeto estático: novos arquivos ficam fora do Git até revisão explícita.
+# Isso inclui .env, credenciais, configurações locais, temporários,
+# exportações JSON/CSV, backups, documentos internos e dados pessoais.
+/*
+!/.gitignore
+!/.nojekyll
+!/README.md
+!/index.html
+!/style.css
+!/feriados.js
+!/prazos.js
+!/script.js
+!/testes.html
+
+# Apenas as imagens institucionais esperadas.
+!/imagens/
+/imagens/*
+!/imagens/.gitkeep
+!/imagens/logo-jucepi-branca.png
+!/imagens/logo-jucepi.jpg
+!/imagens/emblema-cabecalho.png
+!/imagens/logo-piaui.png
+!/imagens/emblema-jucepi.png

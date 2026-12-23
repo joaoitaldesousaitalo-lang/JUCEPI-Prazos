@@ -1,0 +1,79 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Testes JUCEPI</title>
+<body><pre id="log"></pre><script src="feriados.js"></script><script src="prazos.js"></script><script>
+const log=document.querySelector('#log');
+let countTests=0;
+function test(name,value,expected){
+ if(value!==expected)throw Error(name+' esperado '+expected+' obtido '+value);
+ countTests++;
+}
+window.onerror=msg=>log.textContent='FALHA '+msg;
+const r={city:'Teresina',hol:true,sus:true};
+const event=(start,cat=0,city='',end='')=>({start,cat,city,end,active:true});
+function prazo(start,qty,end,list=[],extra={}){
+ test(start,calcular({...r,start,qty,...extra},list).end,end);
+}
+prazo('2026-12-01',10,'2026-12-15');
+prazo('2026-12-10',5,'2026-12-17');
+const natal=event('2026-12-25');
+prazo('2026-12-23',5,'2026-12-31',[natal]);
+prazo('2026-12-30',3,'2027-01-05',[event('2027-01-01')]);
+prazo('2028-02-28',1,'2028-02-29',[],{all:true});
+prazo('2026-12-17',5,'2026-12-10',[],{back:true});
+prazo('2026-12-10',1,'2026-12-10',[],{inc:true});
+prazo('2026-12-12',1,'2026-12-14',[],{inc:true});
+prazo('2026-12-24',1,'2026-12-28',[natal,natal]);
+prazo('2026-12-24',1,'2026-12-25',[event(natal.start,2,'Picos')]);
+prazo('2026-12-24',1,'2026-12-28',[event(natal.start,2,'Teresina')]);
+prazo('2026-12-23',1,'2026-12-29',[event('2026-12-24',5,'','2026-12-28')]);
+prazo('2026-12-24',1,'2026-12-25',[natal],{all:true});
+// Etapa 07: inclusão, retroatividade e eventos controlados.
+prazo('2026-12-23',5,'2026-12-30',[natal],{inc:true});
+prazo('2026-12-14',5,'2026-12-07',[],{back:true});
+prazo('2026-12-25',1,'2026-12-28',[natal],{inc:true});
+prazo('2026-12-24',1,'2026-12-28',[event(natal.start,1)]);
+prazo('2026-12-24',1,'2026-12-28',[event(natal.start,3)],{opt:true});
+prazo('2026-12-24',1,'2026-12-25',[event(natal.start,3)],{opt:false});
+prazo('2026-12-24',1,'2026-12-29',[event(natal.start,4,'','2026-12-28')]);
+prazo('2026-12-24',1,'2026-12-25',[event(natal.start,5)],{sus:false});
+prazo('2026-12-28',1,'2026-12-24',[natal],{back:true});
+prazo('2026-12-28',1,'2026-12-27',[natal],{back:true,all:true});
+prazo('2026-12-25',1,'2026-12-25',[natal],{inc:true,all:true});
+prazo('2027-02-28',1,'2027-03-01',[],{all:true});
+prazo('2028-03-01',1,'2028-02-29',[],{back:true});
+prazo('2026-12-31',1,'2027-01-04',[{...event('2025-01-01'),annual:true}]);
+prazo('2026-12-24',1,'2026-12-25',[{...natal,active:false}]);
+prazo('2026-12-24',1,'2026-12-25',[natal],{hol:false});
+prazo('2026-12-25',1,'2026-12-28',[event('2026-12-26')]);
+const range=calcular({...r,range:true,start:'2026-12-24',end:'2026-12-28',last:true},[natal,natal,event('2026-12-26')]);
+test('Feriados sem duplicação',range.hol,2);
+test('Dias úteis no intervalo',range.work,1);
+test('intervalo',range.total-range.work,3);
+for(const qty of [-1,0,3651,1.5,'']){
+ let failed=false;try{calcular({...r,start:'2026-12-01',qty},[])}catch{failed=true}
+ test('validação',failed,true);
+}
+// Dados controlados, sem ler nem escrever no armazenamento do navegador.
+const today=()=>'2026-12-10',key='teste';
+for(const [offset,index] of [[-1,0],[0,1],[1,2],[2,3],[5,3],[6,4]]){
+ const t={end:iso(dia(today())+offset)};
+ test('Situação '+offset,statusIndex(t),index);
+ test('Concluído '+offset,statusIndex({...t,done:true}),5);
+}
+const task={id:'a',title:'Prazo',description:'',notes:'',category:'Outros',priority:'Alta',read:'',done:false,start:today(),end:today()};
+test('Duplicidade',checkTasks([task,{...task}]).length,1);
+let invalid=false;
+try{checkTasks([{...task,end:'2026-02-29'}])}catch{invalid=true}
+test('Data inválida no backup',invalid,true);
+const previous={[key]:'original',[taskKey]:'prazos'};
+let writes=0;
+try{
+ restoreBackup({db:{},tasks:[task]},{
+ getItem:k=>previous[k],
+ setItem:(k,v)=>{if(++writes===2)throw Error('Falha simulada');previous[k]=v}
+ });
+}catch{}
+test('Reversão executada',writes,3);
+test('Preferências preservadas',previous[key],'original');
+test('Prazos preservados',previous[taskKey],'prazos');
+log.textContent=countTests+' testes OK';
+</script></body></html>
